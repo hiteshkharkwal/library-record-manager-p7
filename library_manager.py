@@ -124,6 +124,7 @@ def menu():
             print("\nInvalid choice! Please try again.")
 
 
-menu()Updated library feature
+menu()
+# Updated library feature
 # Search book feature added
 # Work in progress: book issue module
