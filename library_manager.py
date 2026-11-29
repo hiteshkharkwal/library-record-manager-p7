@@ -1,130 +1,102 @@
-books = []
+import json
+from pathlib import Path
+
+DATA_FILE = Path("records.json")
 
 
-def add_book():
-    book_id = input("Enter Book ID: ")
-    name = input("Enter Book Name: ")
-    author = input("Enter Author Name: ")
-
-    book = {
-        "id": book_id,
-        "name": name,
-        "author": author,
-        "status": "Available"
-    }
-
-    books.append(book)
-    print("\nBook added successfully!")
+def load_records() -> list[dict]:
+    if not DATA_FILE.exists():
+        return []
+    with DATA_FILE.open("r", encoding="utf-8") as f:
+        return json.load(f)
 
 
-def view_books():
-    if len(books) == 0:
-        print("\nNo books available in the library.")
+def save_records(records: list[dict]) -> None:
+    with DATA_FILE.open("w", encoding="utf-8") as f:
+        json.dump(records, f, indent=2)
+
+
+def add_book(records: list[dict], book_id: str, title: str, author: str) -> bool:
+    if any(r["id"] == book_id for r in records):
+        print(f"Book ID '{book_id}' already exists.")
+        return False
+    records.append({
+        "id": book_id.strip(),
+        "title": title.strip(),
+        "author": author.strip(),
+        "available": True,
+        "borrower": None,
+    })
+    save_records(records)
+    return True
+
+
+def list_books(records: list[dict]) -> None:
+    if not records:
+        print("No books in record.")
         return
-
-    print("\n========== LIBRARY BOOKS ==========")
-
-    for book in books:
-        print("\nBook ID:", book["id"])
-        print("Book Name:", book["name"])
-        print("Author:", book["author"])
-        print("Status:", book["status"])
-        print("-----------------------------------")
+    for r in records:
+        status = "Available" if r["available"] else f"Issued to {r['borrower']}"
+        print(f"[{r['id']}] {r['title']} by {r['author']} — {status}")
 
 
-def search_book():
-    search = input("Enter Book ID or Book Name to search: ")
-
-    for book in books:
-        if book["id"] == search or book["name"].lower() == search.lower():
-            print("\nBook Found!")
-            print("Book ID:", book["id"])
-            print("Book Name:", book["name"])
-            print("Author:", book["author"])
-            print("Status:", book["status"])
-            return
-
-    print("\nBook not found.")
+def search_books(records: list[dict], query: str) -> list[dict]:
+    q = query.strip().lower()
+    return [
+        r for r in records
+        if q in r["title"].lower() or q in r["author"].lower() or q in r["id"].lower()
+    ]
 
 
-def issue_book():
-    book_id = input("Enter Book ID to issue: ")
-
-    for book in books:
-        if book["id"] == book_id:
-            if book["status"] == "Available":
-                book["status"] = "Issued"
-                print("\nBook issued successfully!")
+def toggle_issue(records: list[dict], book_id: str, borrower: str | None = None) -> bool:
+    for r in records:
+        if r["id"] == book_id:
+            if r["available"]:
+                if not borrower:
+                    print("Borrower name is required to issue a book.")
+                    return False
+                r["available"] = False
+                r["borrower"] = borrower.strip()
             else:
-                print("\nThis book is already issued.")
-            return
-
-    print("\nBook not found.")
-
-
-def return_book():
-    book_id = input("Enter Book ID to return: ")
-
-    for book in books:
-        if book["id"] == book_id:
-            if book["status"] == "Issued":
-                book["status"] = "Available"
-                print("\nBook returned successfully!")
-            else:
-                print("\nThis book was not issued.")
-            return
-
-    print("\nBook not found.")
+                r["available"] = True
+                r["borrower"] = None
+            save_records(records)
+            return True
+    print(f"Book ID '{book_id}' not found.")
+    return False
 
 
-def delete_book():
-    book_id = input("Enter Book ID to delete: ")
-
-    for book in books:
-        if book["id"] == book_id:
-            books.remove(book)
-            print("\nBook deleted successfully!")
-            return
-
-    print("\nBook not found.")
-
-
-def menu():
+def main() -> None:
+    records = load_records()
     while True:
-        print("\n================================")
-        print("     LIBRARY RECORD MANAGER")
-        print("================================")
-
-        print("1. Add Book")
-        print("2. View All Books")
-        print("3. Search Book")
-        print("4. Issue Book")
-        print("5. Return Book")
-        print("6. Delete Book")
-        print("7. Exit")
-
-        choice = input("\nEnter your choice (1-7): ")
+        print("\n1. Add Book  2. List Books  3. Search  4. Issue/Return  5. Exit")
+        choice = input("Choose (1-5): ").strip()
 
         if choice == "1":
-            add_book()
+            add_book(
+                records,
+                input("Book ID: "),
+                input("Title: "),
+                input("Author: "),
+            )
         elif choice == "2":
-            view_books()
+            list_books(records)
         elif choice == "3":
-            search_book()
+            matches = search_books(records, input("Search ID/title/author: "))
+            list_books(matches)
         elif choice == "4":
-            issue_book()
+            book_id = input("Book ID: ").strip()
+            book = next((r for r in records if r["id"] == book_id), None)
+            if book and book["available"]:
+                toggle_issue(records, book_id, input("Borrower name: "))
+            else:
+                toggle_issue(records, book_id)
         elif choice == "5":
-            return_book()
-        elif choice == "6":
-            delete_book()
-        elif choice == "7":
-            print("\nThank you for using Library Record Manager!")
+            print("Exiting.")
             break
         else:
-            print("\nInvalid choice! Please try again.")
+            print("Invalid option.")
 
 
-menu()
-# Updated library feature
-# Search book feature added
-# Work in progress: book issue module
+if __name__ == "__main__":
+    main()
