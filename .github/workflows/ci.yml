@@ -1,0 +1,24 @@
+name: Library Manager CI
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Verify Python syntax and repository files
+        run: |
+          ls -la
+          python -m py_compile library_manager.py
+          echo "CI check passed successfully!"
